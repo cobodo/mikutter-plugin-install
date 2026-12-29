@@ -24,9 +24,9 @@ class TC_MikutterPluginInstall < Test::Unit::TestCase
     assert_path_exist(File.join(@directory, 'foo', 'foo.rb'))
   end
 
-  test '既にあるものと、取得元が分からないものは触らない' do
+  test '既にあるものは触らない' do
     FileUtils.mkdir_p(File.join(@directory, 'foo'))
-    assert_true(@installer.install_all(write_list('foo' => repository('foo'), 'gtk3' => nil)))
+    assert_true(@installer.install_all(write_list('foo' => repository('foo'))))
     assert_empty(Dir.children(File.join(@directory, 'foo')))
     assert_equal(%w[foo], installed)
   end
@@ -40,7 +40,7 @@ class TC_MikutterPluginInstall < Test::Unit::TestCase
     )
     assert_false(@installer.install_all(list))
     assert_equal(%w[foo], installed)
-    assert_match(/インストール: 1件、インストール済み: 0件、取得元なし: 1件、失敗: 2件/, @out.string)
+    assert_match(/インストール: 1件、インストール済み: 0件、失敗: 3件/, @out.string)
   end
 
   test 'ブランチを指定できる' do
@@ -102,9 +102,9 @@ class TC_MikutterPluginInstall < Test::Unit::TestCase
   end
 
   def write_list(urls)
-    path = File.join(@root, 'list', '.mikutter.yml')
+    path = File.join(@root, 'list', 'plugins.yml')
     FileUtils.mkdir_p(File.dirname(path))
-    File.write(path, YAML.dump('depends' => { 'plugin' => urls.keys }, 'plugin_urls' => urls.compact))
+    File.write(path, YAML.dump(urls))
     path
   end
 

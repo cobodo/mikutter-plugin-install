@@ -18,37 +18,32 @@ ruby mikutter-plugin-install.rb [--confroot=DIR] <一覧の場所>
 
 - GitHubの`owner/repo`（例: `cobodo/itsumonoyatsu`）
 - gitのURL
-- 手元の`.mikutter.yml`か、それが入っているディレクトリ
+- 手元の`plugins.yml`か、それが入っているディレクトリ
 
 プラグインは`~/.mikutter/plugin`に入ります。
 `--confroot`か環境変数`MIKUTTER_CONFROOT`で、設定ディレクトリを変えられます。
 
 - 既に入っているプラグインには触りません。更新もしません。
 - 一部のプラグインが失敗しても、残りのインストールを続けます。
-- 取得元が書かれていないプラグインは、mikutterに付属するものとみなして何もしません。
 
 インストールしたプラグインは、次にmikutterを起動したときから動きます。信頼できる一覧だけを指定してください。
 
 ## 一覧の書き方
 
-`depends.plugin`にプラグインの名前、`plugin_urls`にそれぞれの取得元を書いた`.mikutter.yml`を、リポジトリの一番上に置きます。
+プラグインの名前と取得元を並べた`plugins.yml`を、リポジトリの一番上に置きます。
 
 ```yaml
-depends:
-  plugin:
-  - foo
-  - bar
-  - baz
-plugin_urls:
-  foo:
-    url: owner/repo
-    branch: gtk3
-  bar:
-    url: owner/0123456789abcdef
-    type: gist
-  baz:
-    url: https://example.com/baz.git
-    type: git
+foo:
+  url: owner/repo
+bar:
+  url: owner/repo
+  branch: gtk3
+baz:
+  url: owner/0123456789abcdef
+  type: gist
+qux:
+  url: https://example.com/qux.git
+  type: git
 ```
 
 名前は、プラグインのslugとファイル名（`foo.rb`なら`foo`）に合わせてください。

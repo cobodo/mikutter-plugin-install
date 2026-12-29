@@ -10,21 +10,16 @@ module MikutterPluginInstall
   class Error < StandardError; end
 
   # プラグインの一覧を読み、まだ入っていないものをgitで取得する。
-  # 一覧は次のような .mikutter.yml で、depends.pluginにあるものがインストールの対象になる。
+  # 一覧は、プラグインの名前と取得元を並べたYAMLファイル。
   #
-  #   depends:
-  #     plugin:
-  #     - foo
-  #     - bar
-  #   plugin_urls:
-  #     foo:
-  #       url: owner/repo  # GitHubのリポジトリ
-  #       branch: gtk3     # 省略可
-  #     bar:
-  #       url: owner/0123456789abcdef
-  #       type: gist       # gitなら、urlにはgitで取得できる場所をそのまま書く
+  #   foo:
+  #     url: owner/repo  # GitHubのリポジトリ
+  #     branch: gtk3     # 省略可
+  #   bar:
+  #     url: owner/0123456789abcdef
+  #     type: gist       # gitなら、urlにはgitで取得できる場所をそのまま書く
   class Installer
-    SPEC_FILE = '.mikutter.yml'
+    LIST_FILE = 'plugins.yml'
 
     # プラグイン名はディレクトリ名になるので、別の場所を指せる文字を許さない
     PLUGIN_NAME = /\A\w[\w-]*\z/
@@ -48,9 +43,7 @@ module MikutterPluginInstall
     # ==== Raise
     # [MikutterPluginInstall::Error] 一覧を読めなかった
     def install_all(source)
-      list = load_list(source)
-      urls = list['plugin_urls'] || {}
-      results = plugin_names(list).to_h { |name| [name, install(name, urls[name])] }
+      results = load_list(source).to_h { |name, entry| [name, install(name, entry)] }
       report(results)
       results.values.none?(:failed)
     end
@@ -63,11 +56,7 @@ module MikutterPluginInstall
         @out.puts "#{name}: インストール済み"
         return :skipped
       end
-      unless entry.is_a?(Hash) && entry['url']
-        # mikutterに付属するプラグインに依存していることもあるので、失敗にはしない
-        @out.puts "#{name}: 取得元が一覧に書かれていないので、何もしません"
-        return :unknown
-      end
+      raise Error, '取得元が書かれていません' unless entry.is_a?(Hash) && entry['url']
       url = git_url(entry['url'].to_s, entry['type'])
       @out.puts "#{name}: #{url} から取得しています"
       # 途中で失敗したものをmikutterが読み込まないように、別の場所に取得してから移す
@@ -88,27 +77,21 @@ module MikutterPluginInstall
     end
 
     def load_list(source)
-      local = FileTest.directory?(source) ? File.join(source, SPEC_FILE) : source
+      local = FileTest.directory?(source) ? File.join(source, LIST_FILE) : source
       return parse_list(local) if FileTest.file?(local)
       in_temporary_directory do |tmp|
         path = File.join(tmp, 'list')
         git_clone(GITHUB_REPOSITORY.match?(source) ? git_url(source, nil) : source, path)
-        parse_list(File.join(path, SPEC_FILE))
+        parse_list(File.join(path, LIST_FILE))
       end
     end
 
     def parse_list(path)
-      list = YAML.safe_load_file(path, permitted_classes: [Symbol])
+      list = YAML.safe_load_file(path)
       raise Error, "プラグインの一覧ではありません: #{path}" unless list.is_a?(Hash)
-      list
+      list.transform_keys(&:to_s)
     rescue Psych::Exception, SystemCallError => err
       raise Error, "一覧を読めませんでした: #{err.message}"
-    end
-
-    def plugin_names(list)
-      depends = list['depends']
-      names = depends['plugin'] if depends.is_a?(Hash)
-      Array(names).map { |name| Array(name).first.to_s }.uniq
     end
 
     def git_url(url, type)
@@ -143,7 +126,7 @@ module MikutterPluginInstall
 
     def report(results)
       count = results.values.tally
-      @out.puts "インストール: #{count.fetch(:installed, 0)}件、インストール済み: #{count.fetch(:skipped, 0)}件、取得元なし: #{count.fetch(:unknown, 0)}件、失敗: #{count.fetch(:failed, 0)}件"
+      @out.puts "インストール: #{count.fetch(:installed, 0)}件、インストール済み: #{count.fetch(:skipped, 0)}件、失敗: #{count.fetch(:failed, 0)}件"
       installed = results.select { |_, result| result == :installed }.keys
       if installed.any? { |name| FileTest.exist?(File.join(@directory, name, 'Gemfile')) }
         @out.puts '追加のgemが必要なプラグインがあります。mikutterのディレクトリで bundle install を実行してください'
@@ -157,7 +140,7 @@ if $PROGRAM_NAME == __FILE__
   $stdout.sync = true
   confroot = ENV.fetch('MIKUTTER_CONFROOT') { File.join(Dir.home, '.mikutter') }
   parser = OptionParser.new do |opt|
-    opt.banner = "Usage: #{File.basename(__FILE__)} [options] <owner/repo | git URL | path to .mikutter.yml>"
+    opt.banner = "Usage: #{File.basename(__FILE__)} [options] <owner/repo | git URL | path to plugins.yml>"
     opt.on('--confroot=DIR', 'mikutterの設定ディレクトリ (省略時は MIKUTTER_CONFROOT か ~/.mikutter)') { |dir| confroot = dir }
   end
 
