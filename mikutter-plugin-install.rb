@@ -14,7 +14,7 @@ module MikutterPluginInstall
   #
   #   foo:
   #     url: owner/repo  # GitHubのリポジトリ
-  #     branch: gtk3     # 省略可
+  #     commit: gtk3     # 省略可。ブランチやタグでもよい
   #   bar:
   #     url: owner/0123456789abcdef
   #     type: gist       # gitなら、urlにはgitで取得できる場所をそのまま書く
@@ -62,7 +62,8 @@ module MikutterPluginInstall
       # 途中で失敗したものをmikutterが読み込まないように、別の場所に取得してから移す
       in_temporary_directory do |tmp|
         path = File.join(tmp, name)
-        git_clone(url, path, branch: entry['branch'])
+        git_clone(url, path)
+        git_checkout(path, entry['commit']) if entry['commit']
         raise Error, "#{name}.rb が見つかりません" unless FileTest.file?(File.join(path, "#{name}.rb"))
         FileUtils.mv(path, File.join(@directory, name))
       end
@@ -106,15 +107,22 @@ module MikutterPluginInstall
       raise Error, "取得元の書き方が正しくありません: #{url} (type: #{type || 'なし'})"
     end
 
-    def git_clone(url, path, branch: nil)
-      options = ['--quiet']
-      options << "--branch=#{branch}" if branch
-      case system('git', 'clone', *options, '--', url, path)
-      when nil
-        raise Error, 'gitを実行できませんでした。gitをインストールしてください'
-      when false
-        raise Error, "#{url} を取得できませんでした"
-      end
+    def git_clone(url, path)
+      raise Error, "#{url} を取得できませんでした" unless git('clone', '--quiet', '--', url, path)
+    end
+
+    # ブランチを指定すると、あとでgit pullできるように、そのブランチに切り替わる
+    def git_checkout(path, commit)
+      # 1.10 や 0123456 のような値は、YAMLが数値とみなして別の値に変えてしまう
+      raise Error, "commitは引用符で囲んで書いてください: #{commit}" unless commit.is_a?(String)
+      return if !commit.start_with?('-') && git('-C', path, '-c', 'advice.detachedHead=false', 'checkout', '--quiet', commit, '--')
+      raise Error, "#{commit} に切り替えられませんでした"
+    end
+
+    def git(*args)
+      result = system('git', *args)
+      raise Error, 'gitを実行できませんでした。gitをインストールしてください' if result.nil?
+      result
     end
 
     # 取得したものを最後に移すだけで済むように、インストール先と同じ場所に作る。

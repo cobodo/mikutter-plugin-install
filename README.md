@@ -37,7 +37,7 @@ foo:
   url: owner/repo
 bar:
   url: owner/repo
-  branch: gtk3
+  commit: gtk3
 baz:
   url: owner/0123456789abcdef
   type: gist
@@ -52,7 +52,9 @@ qux:
 |---|---|
 | `url` | 取得元。書き方は`type`によって変わる |
 | `type` | 省略するとGitHubの`owner/repo`。`gist`なら`owner/ID`、`git`ならgitで取得できる場所をそのまま書く |
-| `branch` | 取得するブランチ。省略するとリポジトリの既定のブランチ |
+| `commit` | 使うコミットのID。ブランチやタグも指定できる。省略するとリポジトリの既定のブランチ |
+
+`commit`が数字だけのときや`1.10`のような形のときは、`'1.10'`のように引用符で囲んでください。
 
 ## テスト
 

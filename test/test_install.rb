@@ -43,14 +43,27 @@ class TC_MikutterPluginInstall < Test::Unit::TestCase
     assert_match(/インストール: 1件、インストール済み: 0件、失敗: 3件/, @out.string)
   end
 
-  test 'ブランチを指定できる' do
+  test 'ブランチ、タグ、コミットIDを指定できる' do
     entry = repository('foo')
     git(entry['url'], 'checkout', '-q', '-b', 'gtk3')
     File.write(File.join(entry['url'], 'gtk3.txt'), '')
     commit(entry['url'])
+    git(entry['url'], 'tag', 'v1.10')
+    hash = IO.popen(['git', '-C', entry['url'], 'rev-parse', 'HEAD'], &:read).chomp
     git(entry['url'], 'checkout', '-q', '-')
-    @installer.install_all(write_list('foo' => entry.merge('branch' => 'gtk3')))
-    assert_path_exist(File.join(@directory, 'foo', 'gtk3.txt'))
+    ['gtk3', 'v1.10', hash].each do |commit|
+      assert_true(@installer.install_all(write_list('foo' => entry.merge('commit' => commit))), commit)
+      assert_path_exist(File.join(@directory, 'foo', 'gtk3.txt'))
+      FileUtils.remove_entry(File.join(@directory, 'foo'))
+    end
+  end
+
+  test '存在しないcommitや、文字列でないcommitは失敗にする' do
+    ['nothing', '--detach', 'foo.rb', 1.10].each do |commit|
+      assert_false(@installer.install_all(write_list('foo' => repository('foo').merge('commit' => commit))), commit.to_s)
+      assert_equal([], installed)
+      FileUtils.remove_entry(File.join(@root, 'repos'))
+    end
   end
 
   test 'インストール先の外を指す名前を受け付けない' do
